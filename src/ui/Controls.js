@@ -129,7 +129,7 @@ export class Controls {
       this.poetryLetter.removeAttribute('title');
       document.getElementById('photo-edit-actions').classList.add('hidden');
       const makeTree = document.getElementById('make-own-tree');
-      makeTree.href = treeShareUrl();
+      makeTree.href = treeShareUrl() + '?classic';
       makeTree.classList.remove('hidden');
       for (const photo of sharedTree.photos) {
         this.experience.photoWall.addPhoto({ id: photo.id, dataUrl: photo.url });

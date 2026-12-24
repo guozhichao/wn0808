@@ -99,8 +99,8 @@ export class Experience {
       window.matchMedia('(pointer: coarse)').matches ||
       Math.min(window.innerWidth, window.innerHeight) < 650;
 
-    this.quality = 'medium';
-    this.themeId = 'classicEmerald';
+    this.quality = options.quality || 'medium';
+    this.themeId = options.theme || 'classicEmerald';
     this.targetTheme = THEMES[this.themeId];
 
     this.lerpState = {
@@ -499,6 +499,16 @@ export class Experience {
     this.targetPitch = 0.36;
     this.targetDistance = this._defaultDistance();
     this.setMode('TREE');
+  }
+
+  finishIntro() {
+    this.introElapsed = this.introDuration;
+    this.introProgress = 1;
+    this.introCompleted = this.introStarBurstDone = this.introUiRevealed = true;
+  }
+
+  crownScreenY() {
+    return (1 - this._tmpVec.copy(this._crownVec).project(this.camera).y) / 2;
   }
 
   replayIntro() {
@@ -1004,6 +1014,10 @@ export class Experience {
     const tick = (now) => {
       if (!this.active) return;
       this.rafId = requestAnimationFrame(tick);
+      if (this.paused) {
+        this.lastTs = now;
+        return;
+      }
 
       const dt = this.lastTs ? Math.min((now - this.lastTs) / 1000, 0.08) : 0.016;
       this.lastTs = now;

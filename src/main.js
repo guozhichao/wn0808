@@ -22,7 +22,7 @@ function showFatalError(msg) {
   const fallback = document.getElementById('share-fallback');
   fallback.classList.remove('hidden');
   const makeTree = document.createElement('a');
-  makeTree.href = treeShareUrl();
+  makeTree.href = treeShareUrl() + '?classic';
   makeTree.className = 'tool-btn';
   makeTree.textContent = '制作我的圣诞树';
   errorTitle.textContent = sharedTree?.greeting || '无法打开圣诞树分享';
