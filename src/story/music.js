@@ -1,4 +1,4 @@
-// 在拆信手势中启动，按画面时间触发音符，不依赖网络音源。
+// 未提供完整歌曲时使用的合成配乐。
 export class Music {
   muted = false;
   beat = 0;

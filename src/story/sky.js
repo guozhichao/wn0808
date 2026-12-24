@@ -1,4 +1,3 @@
-import { restoreIndex } from './content.js';
 import { halo, heartPoint, letteringScale, nebula, spiral, streams, warpField, zoomPulse } from './cinema.js';
 
 const gold = '#ffdc99', pink = '#ffacc6';
@@ -6,7 +5,6 @@ const clamp = n => Math.max(0,Math.min(n,1));
 const paths = {
   ice: 'M-37 -3L0 94 37 -3ZM-30 15L13 56M-17 46L5 73M-6 -2L23 31M30 15L-13 56M17 46L-5 73M6 -2L-23 31M-40 -3Q-57 -22 -38 -35Q-46 -54 -23 -62Q-23 -80 0 -94Q-1 -75 28 -63Q45 -54 37 -38Q56 -22 40 -3ZM-38 -35Q3 -30 38 -52M-23 -62Q-7 -57 18 -68M-40 -3Q16 -3 40 -36',
   hands: 'M-145 -11L-98 -28Q-59 -49 -42 -40L15 -14Q31 -6 19 5Q13 10 -9 1L-25 -4M-9 1L23 30Q28 46 12 42L-23 18M12 42Q8 56 -5 50L-40 28M-5 50Q-12 65 -27 55L-67 34L-97 22L-145 35M145 -24L92 -33L57 -44Q37 -53 21 -41L-4 -23M145 25L99 15Q70 28 49 27L24 34M43 26L16 8M-97 -28L-97 22M92 -33L99 15M0 -71C-24 -98 -34 -68 0 -49C34 -68 24 -98 0 -71',
-  phone: 'M-33 -92H33Q48 -92 48 -77V77Q48 92 33 92H-33Q-48 92 -48 77V-77Q-48 -92 -33 -92M-12 -81H12M-12 81H12',
   fallback: 'M0 -97L-51 -26L-30 -29L-75 22L-46 17L-96 73Q0 97 96 73L46 17L75 22L30 -29L51 -26ZM-55 7Q-7 26 42 -12M-62 35Q12 68 68 34',
 };
 
@@ -50,7 +48,7 @@ export class Sky {
     this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.time = 0;
     this.resize();
-    window.addEventListener('resize',()=>this.resize());
+    window.addEventListener('resize',()=>{ if(canvas.clientWidth) this.resize(); });
   }
 
   resize() {
@@ -77,13 +75,11 @@ export class Sky {
     }
   }
 
-  set(page, fallback) {
-    const art = page.art === 'tree' ? (fallback ? 'fallback' : '') :
-      page.art === 'fire' ? page.text : page.art === 'ticket' ? '' : page.art;
-    this.before = this.points;
+  set(page) {
+    const art = page.art === 'fire' ? page.text : page.art==='couple' ? '' : page.art;
+    this.before = page.id==='night' ? [] : this.points;
     if (this.art !== art) this.points = sample(art);
     this.art = art;
-    this.index = restoreIndex(page.id);
   }
 
   star(x,y,r,color) {
@@ -100,9 +96,9 @@ export class Sky {
     c.fill(); c.fill(); c.restore();
   }
 
-  draw(page,elapsed,dt) {
+  draw(page,elapsed,dt,pose) {
     this.needsPaint=false;
-    const {c,w,h,stars,index} = this;
+    const {c,w,h,stars} = this;
     const t = this.time += dt;
     c.clearRect(0,0,w,h);
     const tree = page.art==='tree';
@@ -117,10 +113,10 @@ export class Sky {
     c.drawImage(this.clouds,w*((1-magnify)/2+Math.sin(baseTime*.12)*.042),
       h*((1-magnify)/2+Math.cos(baseTime*.18)*.039),w*magnify,h*magnify);
     c.restore();
-    if(!page.art && !['letter','minute','say'].includes(page.id)) {
+    if(pose.discOpacity>0) {
       c.save();
       c.globalCompositeOperation='lighter';
-      c.globalAlpha=.68;
+      c.globalAlpha=pose.discOpacity;
       c.translate(w*.5,h*.805);
       c.scale(w*.00068,h*.00019);
       c.rotate(baseTime*.095);
@@ -153,18 +149,9 @@ export class Sky {
       if(z>.7 && i%2===0) c.drawImage(this.lights[i%3],sx-9,sy-9,18,18);
     }
     c.globalAlpha=1;
-    const center=w/2, upper=h*.13;
-    const gap=Math.min(w*.21,230)*(1-.91*clamp((index-2)/16));
-    const drift=Math.sin(t*.8)*Math.min(9,gap*.5);
+    const center=w/2;
     warpField(c,w,h,stars,elapsed,pulse);
-    if(!tree && !peak) {
-      if(index>=restoreIndex('hands')) {
-        c.strokeStyle='#ffdaaa77'; c.beginPath(); c.moveTo(center-gap,upper+drift);
-        c.quadraticCurveTo(center,upper+gap*.55,center+gap,upper-drift); c.stroke();
-      }
-      this.star(center-gap,upper+drift,15+2*Math.sin(t),gold);
-      if(index>2) this.star(center+gap,upper-drift,15-2*Math.sin(t),pink);
-    }
+    if(page.art==='couple') return;
     if(page.id==='letter') {
       for(let i=0;i<95;i++){
         const a=i*2.4+t*.16, r=Math.min(w*.43,h*.38)*(1+.05*Math.sin(i*4+t));
@@ -178,9 +165,8 @@ export class Sky {
     const {points,before}=this;
     if(!points.length && (!before.length || elapsed>1)) return;
     c.save();
-    c.translate(center,h*(tree?.5:page.art==='fire'?.49:.365));
-    const size=fire ? letteringScale(w,h) : five || page.id==='check'
-      ? Math.min(w/235,h/505) : Math.min(w/340,h/(tree?320:625),2.7);
+    c.translate(center,h*(fire?.30:.21));
+    const size=fire ? letteringScale(w,h) : Math.min(w/390,h/800,2.7);
     c.scale(size,size);
     const p=before===points ? 1 : clamp(elapsed/(page.id==='five'?2.2:1));
     const blast=Math.sin(p*Math.PI)*(five ? Math.hypot(w,h)*.52/size : 95);
@@ -211,23 +197,6 @@ export class Sky {
       const shine=c.createLinearGradient(-160,-30,160,30);
       shine.addColorStop(0,'#ffb7ca');shine.addColorStop(.55,'#fff6d8');shine.addColorStop(1,'#ffcf93');
       c.fillStyle=shine;c.fill();
-    }
-    if(this.art==='phone') this.feed(t,p);
-    c.restore();
-  }
-
-  feed(t,p) {
-    const c=this.c;
-    c.save(); c.globalAlpha=p;
-    c.beginPath(); c.rect(-39,-70,78,140); c.clip();
-    for(let i=0;i<4;i++) {
-      const y=((i*72-t*14)%288+288)%288-143;
-      c.fillStyle=['#634261','#524b73','#845466','#424e71'][i];
-      c.fillRect(-35,y,70,47);
-      c.fillStyle=gold; c.beginPath(); c.arc(14,y+13,6,0,7); c.fill();
-      c.fillStyle='#242340'; c.beginPath(); c.moveTo(-35,y+47);
-      c.lineTo(-12,y+19); c.lineTo(9,y+39); c.lineTo(35,y+23); c.lineTo(35,y+47); c.fill();
-      c.fillStyle='#fcdcc9'; c.fillRect(-35,y+54,54,1); c.fillRect(-35,y+59,32,1);
     }
     c.restore();
   }
@@ -294,8 +263,8 @@ export class Sky {
 
   constellation(t) {
     const {c,w,h}=this;
-    c.save(); c.translate(w*.5,h*.365);
-    const s=Math.min(w*.415,h*.296)*(1+.034*Math.sin(t*4.5));
+    c.save(); c.translate(w*.5,h*.21);
+    const s=Math.min(w*.32,h*.15)*(1+.034*Math.sin(t*4.5));
     const progress=clamp((t-1.05)/1.65);
     c.globalCompositeOperation='lighter';
     for(let i=0;i<this.stars.length;i++){

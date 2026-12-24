@@ -1,134 +1,46 @@
-html {height:100%;background:#070b1a}
+#crown {
+  position:absolute;left:50%;transform:translate(-50%,-50%);z-index:4;
+  width:clamp(48px,8vmin,76px);aspect-ratio:1;padding:0;cursor:pointer;
+  background:transparent;border:0;border-radius:50%;touch-action:manipulation;
+}
+#crown::after {
+  content:"";position:absolute;inset:12%;border-radius:50%;
+  border:1px solid var(--accent);box-shadow:0 0 16px var(--accent);
+  animation:crown-wave 2.2s ease-out infinite;
+}
+@keyframes crown-wave {from{transform:scale(.6);opacity:.85}to{transform:scale(1.55);opacity:0}}
 .story {
-  --cream:#fff2db;
-  --gold:#ffdbab;
-  --pink:#ffbdd2;
-  margin:0; overflow:hidden; position:fixed; inset:0;
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  margin:0;overflow:hidden;padding:0;border:0;
   background:radial-gradient(ellipse at 8% 90%,#753e603f,transparent 53%),
-    radial-gradient(ellipse at 84% 9%,#36375e88,transparent 55%),
-    linear-gradient(#060915,#17142d);
-  color:var(--cream); text-align:center; user-select:none;
+    radial-gradient(ellipse at 84% 9%,#36375e88,transparent 55%),linear-gradient(#060915,#17142d);
+  color:#fff2db;text-align:center;user-select:none;
   font:clamp(16px,2.55vmin,29px)/1.95 Georgia,"STKaiti","KaiTi","Songti SC",serif;
   letter-spacing:.06em;
 }
-.story *, .story *::before,.story *::after {box-sizing:border-box}
-.story [hidden]{display:none}
-.story canvas,#stage {position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-.story #scene {opacity:0;transition:opacity 1.2s}
-.story.gl #scene {opacity:1}
-.story #sky {pointer-events:none}
-.story button,.story a {
-  color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;
-  background:none; border:0; padding:0; text-decoration:none; touch-action:manipulation;
+.story [data-start-audio] {
+  position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  padding:10px 18px;border:1px solid #ffdbab55;border-radius:24px;background:#090717ad;color:#ffdbab;
+  font-family:inherit;font-size:14px;line-height:1.4;white-space:nowrap;cursor:pointer;
 }
+.story::backdrop {background:transparent}
+.story canvas,.story main {position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.story main {cursor:pointer}
 .story nav {position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex}
-.story nav button,#secret {font:20px Georgia;opacity:.72;width:44px;height:44px;color:var(--gold)}
-.story nav button:hover {opacity:1}
-.story nav .mute {text-decoration:line-through;opacity:.42}
-.story p {white-space:pre-line;text-wrap:balance;margin:0}
-.story small,.story footer,.story aside,#resume {
-  font-size:clamp(12px,1.6vmin,17px);color:var(--gold);letter-spacing:.2em;
-}
-#stage {cursor:pointer}
-.story .cover {
-  height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;
-  gap:2.1vh;animation:rise 1.3s both;
-}
-.story h1 {font:italic clamp(36px,min(10vw,8.5vh),98px)/1.2 Georgia,serif;color:var(--gold);
-  margin:0;letter-spacing:-.035em;text-shadow:0 0 35px #f9957090}
-.story .cover p {line-height:1.8;letter-spacing:.16em}
-#open {width:min(56vw,32vh,320px);aspect-ratio:1.57;margin:3.5vh 0 1vh}
-.envelope {
-  position:relative;display:block;width:100%;height:100%;
-  background:linear-gradient(32deg,#f3d8ba 49%,transparent 50%),linear-gradient(-32deg,#ffe9cf 49%,#d4a790 50%);
-  border-radius:7px;box-shadow:0 0 60px #ffb47350,0 18px 40px #05051470;
-  animation:float 4s ease-in-out infinite;
-}
-.envelope:before {content:"";position:absolute;inset:0;background:linear-gradient(#fff8e9,#f9e4c6);
-  clip-path:polygon(0 0,100% 0,50% 64%);transform-origin:top;transition:transform .52s}
-.seal {position:absolute;width:21%;aspect-ratio:1;top:41%;left:39.5%;display:grid;place-items:center;
-  font-size:clamp(16px,3vh,32px);border-radius:50%;border:3px double #efac91;
-  background:radial-gradient(at 35% 25%,#d18287,#892943);box-shadow:0 3px 6px #4e190e72;color:#ffdfbe}
-.opening .envelope:before {transform:rotateX(178deg)}
-.opening .seal {opacity:0}
-.opening .cover {animation:open .88s forwards}
-.opening #stage {pointer-events:none}
-.story footer {position:absolute;bottom:max(5%,env(safe-area-inset-bottom));left:0;width:100%;opacity:.62}
-.story .cover footer {opacity:.9;bottom:9%}
-#resume {position:absolute;bottom:2%;left:50%;transform:translateX(-50%);padding:6px;letter-spacing:.06em}
-.words {
-  position:absolute;top:50%;left:50%;width:min(93%,36em);
-  transform:translate(-50%,-50%);animation:appear 1s both;
+.story nav button {background:none;border:none;cursor:pointer;font:21px Georgia;opacity:.8;width:44px;height:44px;color:#ffdbab}
+.story nav button[aria-pressed=false] {text-decoration:line-through;opacity:.42}
+.story [data-fullscreen] svg {vertical-align:middle}
+.story [role=status] {position:absolute;top:calc(60px + env(safe-area-inset-top,0px));right:16px;font-size:14px;color:#ffdbab}
+.story p {
+  white-space:pre-line;text-wrap:balance;margin:0;position:absolute;top:33%;left:50%;width:min(93%,36em);
+  transform:translate(-50%,-50%);animation:story-words .85s both;
   text-shadow:0 0 18px #000,0 2px 8px #070619;
 }
-.story:not([data-art=""]) .words {top:69%}
-.story[data-page=minute] .words,.story[data-page=meet] .words,.story[data-page=wishDone] .words,
-.story[data-page=end] .words:first-line,.story[data-page=five] .words {
-  font-size:clamp(20px,3.3vmin,42px);color:var(--gold);text-shadow:0 0 32px #ffac7477;
-}
-.story[data-page=five] .words {animation-delay:2.25s;top:78%;line-height:1.64;
-  text-shadow:0 2px 5px #070310,0 0 16px #000,0 0 28px #000}
-.story[data-page=five] footer {opacity:0}
-.story[data-art=fire] .words {opacity:0;animation:none}
-.story[data-art=tree] #stage,.story[data-page=end] #stage {pointer-events:none;cursor:default}
-.story #stage :is(button,a) {pointer-events:auto}
-.story[data-art=tree] .words {top:auto;bottom:5%;transform:translateX(-50%);animation:rise 1s both;
-  font-size:clamp(14px,2.2vmin,24px);text-shadow:0 2px 4px #000,0 0 12px #000}
-.story[data-page=grow] footer {display:none}
-.story[data-page=grow] #stage {pointer-events:auto;cursor:pointer}
-.story[data-page=free] .words {bottom:calc(58px + env(safe-area-inset-bottom,0px))}
-.story aside {position:absolute;bottom:max(1.5%,env(safe-area-inset-bottom));width:100%;display:flex;
-  justify-content:center;gap:3vw;letter-spacing:0;align-items:center}
-.story aside>* {padding:6px}
-#crown,.ornaments button {position:absolute;transform:translate(-50%,-50%);color:#fff0b9;
-  width:48px;height:48px;line-height:1;border-radius:50%;text-shadow:0 0 10px #ffbe66;
-  background:radial-gradient(#361f29cf,#200e1a91);border:1px solid #ffdfad99;
-  box-shadow:0 0 19px #ffb34d75;animation:pulse 2.6s infinite alternate;animation-delay:calc(var(--i,0)*.4s)}
-#crown {top:21%;left:50%;font-size:40px;width:62px;height:62px;background:none;border:none;box-shadow:none;animation:halo 2s infinite}
-@keyframes halo {from{box-shadow:0 0 12px #ffd48997}to{box-shadow:0 0 32px 15px transparent}}
-.story.opening[data-page=wish]::after {content:"";position:absolute;inset:0;pointer-events:none;
-  background:radial-gradient(circle at 50% 24%,#fffde7,#ffce9477 18%,transparent 65%);animation:flash .95s both}
-@keyframes flash {from{scale:.1;opacity:0}50%{opacity:1}to{scale:2;opacity:0}}
-.story:not([data-page=free]) #scene {pointer-events:none}
-.story[data-page=end] .words {animation-delay:2s}
-.story[data-page=end] #secret {animation-delay:5s}
-.story[data-page=end] #secret:hover {opacity:1}
-.ornaments button:nth-child(1){top:40%;left:calc(50% - 6vmin)}
-.ornaments button:nth-child(2){top:49%;left:calc(50% + 9vmin)}
-.ornaments button:nth-child(3){top:60%;left:calc(50% - 12vmin)}
-.ornaments button:nth-child(4){top:68%;left:calc(50% + 15vmin)}
-#secret {position:absolute;bottom:4%;right:4%;animation:rise 3s 4s both}
-.story[data-page=end] nav {display:none}
-.story dialog {color:var(--cream);background:#16142af5;border:1px solid #eeb17c66;border-radius:14px;
-  width:min(88vw,480px);padding:24px;font-size:18px}
-.story dialog::backdrop {background:#0807149c;backdrop-filter:blur(9px)}
-.story dialog p {margin:24px 0}
-.story dialog button,.story dialog a {display:block;margin:10px auto 0;font-size:15px;color:var(--gold)}
-.story dialog img {max-height:61vh;max-width:100%;user-select:auto}
-.tickets {position:absolute;top:35%;left:50%;width:min(56vw,40vh);transform:translate(-50%,-50%);perspective:900px}
-.tickets div {position:relative;display:grid;place-content:center;aspect-ratio:2.35;background:#ffe8c7;color:#64344a;
-  border:4px double #b88552;outline:5px solid #ffe8c7;box-shadow:0 18px 36px #0006;
-  font-size:clamp(12px,2.3vmin,22px);transform:rotate(-9deg) translateX(-8%);animation:rise 1s}
-.tickets div::before {content:'✦   CINEMA  TICKET   ✦';font: .68em Georgia;letter-spacing:.2em}
-.tickets div+div {margin-top:-12%;transform:rotate(7deg) translateX(9%);background:#ffdbc9}
-.story[data-art=ticket] {background:conic-gradient(from 70deg at 0 15%,#080817,#534034 10deg,#090819 42deg)}
-.paused * {animation-play-state:paused!important}
-@keyframes rise {from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
-@keyframes appear {from{opacity:0;transform:translate(-50%,calc(-50% + 16px));filter:blur(5px)}to{opacity:1}}
-@keyframes open {55%{opacity:1}100%{opacity:0;scale:1.25;filter:blur(10px)}}
-@keyframes float {50%{translate:0 -8px}}
-@keyframes pulse {to{box-shadow:0 0 34px #ffbb60dd;filter:brightness(1.35)}}
-@media(max-height:540px){
-  .story {font-size:15px;line-height:1.5}
-  .story .cover {gap:1vh}
-  .story .cover footer {bottom:6%;left:3%;width:auto}
-  .story .cover p {line-height:1.4}
-  .story h1 {font-size:8vh}
-  .story:not([data-art=""]) .words {top:70%}
-  .story[data-page=five] .words {top:81%;font-size:clamp(15px,4.4vh,20px)}
-  .story[data-art=tree] .words {top:auto;bottom:6%}
-  .story[data-page=free] .words {bottom:calc(62px + env(safe-area-inset-bottom,0px));white-space:normal;font-size:13px}
-  .story[data-page=free] .words::first-line {line-height:1.3}
-  .ornaments button {width:36px;height:36px}
-  .story nav {top:0}
-}
+.story:not([data-art=""]) p {top:43%;line-height:1.55}
+.story[data-art=fire] p {opacity:0;animation:none}
+.story[data-page=five] p {animation-delay:2s;color:#ffdbab}
+.story[data-page=kiss] p {top:13%;color:#ffdbab}
+.story[data-page=end] p::first-line,.story[data-page=five] p {font-size:clamp(19px,3.3vmin,38px)}
+.story.paused * {animation-play-state:paused!important}
+@keyframes story-words {from{opacity:0;translate:0 12px;filter:blur(4px)}to{opacity:1}}
+@media(max-height:540px){.story {font-size:15px;line-height:1.5}}

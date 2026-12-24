@@ -1,5 +1,58 @@
+import { pages } from './content.js';
+
 const tau = Math.PI * 2;
 const clamp = x => Math.min(1, Math.max(0, x));
+
+// 全片共享一条时间轴，换字幕、暂停和跳转都不会让人物走回起点。
+let duration=0;
+const starts=new Map();
+for(const page of pages) {
+  starts.set(page.id,duration);
+  duration+=page.seconds;
+}
+
+// 较短的音乐压缩前段；长歌按原速续播到互动树，不拉长镜头。
+const finaleStart=starts.get('kiss');
+const songFinale=seconds=>seconds>duration-finaleStart
+  ? seconds-(duration-finaleStart) : seconds*finaleStart/duration;
+
+export function storyTime(position,seconds) {
+  if(seconds>=duration) return Math.min(position,duration);
+  const split=songFinale(seconds);
+  if(position<split) return position/split*finaleStart;
+  return finaleStart+(position-split)/(seconds-split)*(duration-finaleStart);
+}
+
+export function songTime(page,seconds) {
+  if(seconds>=duration) return starts.get(page.id);
+  return starts.get(page.id)/finaleStart*songFinale(seconds);
+}
+
+export function pageTime(page,position,seconds) {
+  return Math.max(0,storyTime(position,seconds)-starts.get(page.id));
+}
+
+export function couplePose(page,elapsed) {
+  const time=starts.get(page.id)+elapsed;
+  const finale=starts.get('kiss');
+  const t=Math.max(0,time-finale);
+  const ease = (from,to) => {
+    const u=clamp((t-from)/(to-from));
+    return u*u*(3-2*u);
+  };
+  const progress=clamp(time/finale);
+  const hug=ease(1,3), kiss=ease(3,5);
+  const step=progress*18+ease(0,2)*2;
+  return {
+    progress, distance:112-76*progress-19*ease(0,2.8),
+    stride:Math.sin(step*Math.PI)*(.55+.25*ease(0,1))*(1-hug),
+    hands:ease(0,1.4), hug, kiss,
+    discOpacity:.68*(1-ease(8.5,11)),
+    bloom:ease(4.35,5)*(1-ease(8,9.5)), burstTime:Math.max(0,t-4.85),
+    zoom:ease(0,4), scatter:ease(8.5,11), gather:ease(11.5,15),
+    dissolve:ease(8,9.6), reveal:ease(15,17),
+  };
+}
 
 export function heartPoint(u) {
   const a = u * tau;

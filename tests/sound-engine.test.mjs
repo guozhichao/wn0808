@@ -5,6 +5,30 @@ import { SoundEngine } from '../src/audio/SoundEngine.js';
 import { PhotoFireworks, sampleFireworkImage } from '../src/scene/PhotoFireworks.js';
 import { BlessingFinale } from '../src/ui/BlessingFinale.js';
 
+test('进入互动树时续播歌曲，切歌后停止原曲',async()=>{
+  const sound=new SoundEngine();
+  const song=Object.assign(new EventTarget(),{
+    paused:false, muted:false, currentTime:72,
+    pause(){this.paused=true;}, async play(){this.paused=false;},
+  });
+  sound.continueStorySong(song);
+  assert.equal(sound.isPlaying,true);
+  assert.equal(sound.currentTrack.name,'感激遇到你');
+  await sound.toggle();
+  assert.equal(song.muted,true);
+  await sound.toggle();
+  assert.equal(song.muted,false);
+  await sound.setPageHidden(true);
+  assert.equal(song.paused,true);
+  await sound.setPageHidden(false);
+  assert.equal(song.paused,false);
+  assert.equal(song.currentTime,72);
+  await sound.nextTrack();
+  assert.equal(song.paused,true);
+  assert.notEqual(sound.currentTrack.name,'感激遇到你');
+  sound.dispose();
+});
+
 function createAudioParam(initial = 0, logList = null) {
   const param = {
     value: initial,

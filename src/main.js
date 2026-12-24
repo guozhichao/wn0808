@@ -1,5 +1,7 @@
 import './style.css';
 import { Experience } from './scene/Experience.js';
+import { isClassic } from './story/content.js';
+import { attachStory } from './story/story.js';
 import { HandController } from './interaction/HandController.js';
 import { Controls } from './ui/Controls.js';
 import { setupMobileLandscape } from './ui/MobileLandscape.js';
@@ -63,7 +65,7 @@ async function start() {
   } else {
     document.addEventListener('WeixinJSBridgeReady', unlockInWeChat, { once: true });
   }
-  document.addEventListener('visibilitychange', () => sound.setPageHidden(document.hidden));
+  document.addEventListener('visibilitychange', () => sound.setPageHidden(document.hidden || !!document.querySelector('.story[open]')));
 
   if (sharedId !== null) {
     errorTitle.textContent = '正在打开圣诞树分享';
@@ -100,7 +102,7 @@ async function start() {
     onIntroComplete: () => {
       controls?.playIntroPoetry();
       syncPlayback();
-      handController.schedulePreload();
+      if (location.protocol!=='file:') handController.schedulePreload();
     },
     onFocusChange: (photoId) => {
       controls?.syncModeUI();
@@ -160,6 +162,11 @@ async function start() {
     experience.mobile,
     () => controls.setToolbarHidden(true)
   );
+  if (!isClassic(location.search)) {
+    experience.finishIntro();
+    document.body.classList.remove('intro-pending');
+    attachStory(experience, controls, sound);
+  }
   syncPlayback();
   controls.updateStatus({
     count: experience.treeParticles.particleCount,

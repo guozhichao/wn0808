@@ -1,236 +1,255 @@
 import './story.css';
-import { Experience } from '../scene/Experience.js';
-import { pages, memories, dedication, restoreIndex } from './content.js';
+import { pages } from './content.js';
 import { Sky } from './sky.js';
 import { Music } from './music.js';
-import { ticketImage } from './ticket.js';
+import { couplePose, pageTime, songTime } from './cinema.js';
+import { drawCouple } from './couple.js';
+import { enterFullscreen, exitFullscreen, getFullscreenElement } from '../ui/MobileLandscape.js';
 
-document.title = '我们的故事，才刚刚开始';
-document.body.className = 'story';
-document.body.innerHTML = `
-  <canvas id="scene" aria-label="可以拖动和缩放的圣诞树"></canvas>
-  <canvas id="sky" aria-hidden="true"></canvas>
-  <main id="stage" aria-live="polite"></main>
-  <nav><button id="pause" aria-label="暂停">Ⅱ</button>
-    <button id="music" aria-label="音乐">♫</button>
-    <button id="full" aria-label="切换全屏">⛶</button></nav>
-  <dialog><div id="detail"></div><button id="close">返回圣诞树</button></dialog>`;
-const $ = s => document.querySelector(s);
-const stage = $('#stage'), canvas = $('#scene'), dialog = $('dialog');
-const sky = new Sky($('#sky')), music = new Music();
-const storageKey = 'wn0808.story.page';
-let index = 0, elapsed = 0, paused = false, tree, previous = 0, opening = false;
-let resumeAt = 0;
-try { resumeAt = restoreIndex(localStorage.getItem(storageKey)); } catch {}
-
-function syncSound() {
-  const id = pages[index].id;
-  music.volume(paused || document.hidden ? 0 : id==='end' ? .21 : id==='minute' ? .32 : .8);
-}
-
-function prepareTree(page) {
-  if (page.art !== 'tree') {
-    tree?.dispose();
-    tree = null;
-    return;
-  }
-  if (tree) {
-    tree.paused=false;
-    if(page.id==='grow') tree.replayIntro();
-    else tree.finishIntro();
-    return;
-  }
-  try {
-    if (!canvas.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'})) return;
-    tree = new Experience(canvas, {
-      theme:'pinkGold',
-      quality: navigator.hardwareConcurrency<=4 || matchMedia('(pointer: coarse)').matches ? 'low' : 'medium',
-      onError: () => {
-        tree?.dispose();
-        tree = null;
-        sky.set(pages[index],true);
-        document.body.classList.remove('gl');
-        const crown=$('#crown');
-        if(crown) {
-          crown.textContent='✦';
-          crown.style.removeProperty('top');
-        }
-      },
-    });
-    tree.introDuration = 8;
-    if(page.id!=='grow') tree.finishIntro();
-  } catch (e) {
-    console.warn('使用二维星光树',e);
-    tree?.dispose();
-    tree = null;
-  }
-}
-
-function textElement(tag,text) {
-  const el = document.createElement(tag);
-  el.textContent = text;
-  return el;
-}
-
-function showTicket() {
-  const img = new Image();
-  img.src = ticketImage();
-  img.alt = '第五次见面 · 双人纪念票';
-  const save = textElement('a','保存纪念票 · 也可长按图片');
-  save.download = '我们的第五次见面.png';
-  save.href = img.src;
-  $('#detail').replaceChildren(img,save);
-  dialog.showModal();
-}
-
-function ornaments(free) {
-  const box = document.createElement('div');
-  box.className='ornaments';
-  memories.forEach(([icon,label,words],i)=>{
-    const b = textElement('button',icon);
-    b.setAttribute('aria-label', label);
-    b.style.setProperty('--i',i);
-    b.onclick=()=>{
-      $('#detail').replaceChildren(textElement('strong',`${icon}  ${label}`),textElement('p',words));
-      dialog.showModal();
-    };
-    box.append(b);
-  });
-  stage.append(box);
-  if(free) {
-    const gift = textElement('button','🎁  拆开纪念礼物');
-    gift.id='gift'; gift.onclick=showTicket;
-    const replay = textElement('button','重新播放');
-    replay.onclick=()=>{ resumeAt=0; show(0); };
-    const classic = textElement('a','原版圣诞树');
-    classic.href='?classic';
-    const tools = document.createElement('aside');
-    tools.append(gift,replay);
-    if(location.protocol!=='file:') tools.append(classic);
-    stage.append(tools);
-  } else {
-    const crown=textElement('button',tree ? '' : '✦');
-    crown.id='crown'; crown.setAttribute('aria-label','点亮树顶的星星许愿');
-    crown.onclick=()=>{
-      if(opening) return;
-      opening=true;
-      document.body.classList.add('opening');
-      music.chime();
-      setTimeout(()=>show(restoreIndex('dream')),950);
-    };
-    stage.append(crown);
-  }
-}
-
-function show(i) {
-  index=i; elapsed=0; paused=false; opening=false;
-  const page=pages[i];
-  const {id,art,text,seconds}=page;
-  if(i || !resumeAt) {
-    try { localStorage.setItem(storageKey,id); } catch {}
-  }
-  prepareTree(page);
-  sky.set(page,!tree);
-  document.body.dataset.page=id;
-  document.body.dataset.art=art;
-  document.body.classList.toggle('gl',!!tree);
-  document.body.classList.remove('opening','paused');
-  $('#pause').hidden=!seconds;
-  $('#pause').textContent='Ⅱ';
-  $('#pause').setAttribute('aria-label','暂停');
-  stage.replaceChildren();
-  syncSound();
-  if(id==='letter') {
-    stage.innerHTML = `<div class="cover">
-      <small>${dedication.date}</small>
-      <h1>Merry Christmas</h1>
-      <p>${text}</p>
-      <button id="open" aria-label="拆开礼物"><span class="envelope"><span class="seal">♥</span></span></button>
-      <small>轻触拆开</small>
-      <footer>来自一个很喜欢你的人</footer></div>`;
-    if(resumeAt) {
-      const resume = textElement('button','接着上次看');
-      resume.id='resume';
-      resume.onclick=()=>{ music.unlock(); show(resumeAt); };
-      stage.append(resume);
-    }
-    return;
-  }
-  if(art==='ticket') {
-    const pair=document.createElement('div');
-    pair.className='tickets';
-    for(const film of dedication.movies) pair.append(textElement('div',film));
-    stage.append(pair);
-  }
-  const words = textElement('p',text);
-  words.className='words';
-  stage.append(words);
-  if(id==='wish'||id==='free') ornaments(id==='free');
-  if(id==='end') {
-    const star=textElement('button','✦');
-    star.id='secret'; star.setAttribute('aria-label','回到圣诞树');
-    star.onclick=next; stage.append(star);
-  }
-  if(seconds) stage.append(textElement('footer','轻触继续'));
-}
-
-function next() {
-  if(dialog.open || opening || paused) return;
-  if(!index) {
-    music.unlock();
-    syncSound();
-    music.chime();
-    opening=true;
-    document.body.classList.add('opening');
-    setTimeout(()=>show(1),880);
-  } else if(index<pages.length-1) show(index+1);
-}
-stage.onclick=e=>{
-  if(!index && (!e.target.closest('button') || e.target.closest('#open'))) next();
-  else if(pages[index].seconds && !e.target.closest('button')) next();
-};
-$('#close').onclick=()=>dialog.close();
-dialog.onclick=e=>{ if(e.target===dialog) dialog.close(); };
-$('#pause').onclick=()=>{
-  paused=!paused;
-  if(tree) tree.paused=paused;
-  document.body.classList.toggle('paused',paused);
-  $('#pause').textContent=paused?'▶':'Ⅱ';
-  $('#pause').setAttribute('aria-label',paused?'继续':'暂停');
-  syncSound();
-};
-$('#music').onclick=()=>{
-  music.muted=!music.muted;
-  if(!music.muted) music.unlock();
-  $('#music').classList.toggle('mute',music.muted);
-  $('#music').setAttribute('aria-pressed',String(!music.muted));
-  syncSound();
-};
-$('#full').hidden=!document.fullscreenEnabled;
-$('#full').onclick=()=> (document.fullscreenElement ?
-  document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(()=>{});
-document.addEventListener('keydown',e=>{
-  if(opening || dialog.open || e.repeat) return;
-  if(e.key==='ArrowLeft' && index) show(index-1);
-  if(e.key===' ' && e.target.closest('button,a')) return;
-  if((e.key===' ' || e.key==='ArrowRight') && (pages[index].seconds || index===0)) next();
+// Vite 网页版引用音频资源，单文件离线构建自动内嵌。
+const tracks=import.meta.glob(['/1.mp3','./感激遇到你.{mp3,m4a,ogg,wav}'],{
+  eager:true,query:'?url',import:'default',
 });
-document.addEventListener('visibilitychange',()=>{ previous=0; syncSound(); });
-function tick(now) {
-  const dt = !previous || document.hidden || paused ? 0 : Math.min(.25,(now-previous)/1000);
-  previous=now;
-  const last=elapsed;
-  elapsed+=dt;
-  const page=pages[index];
-  if(page.art==='fire' && last<.45 && elapsed>=.45) music.burst();
-  if(page.id==='five' && last<2.6 && elapsed>=2.6) music.chime();
-  if(dt && (index || opening)) music.play(dt,page);
-  if(!paused || sky.needsPaint) sky.draw(page,elapsed,dt);
-  if(page.id==='wish' && tree) {
-    $('#crown').style.top=`${Math.max(6,tree.crownScreenY()*100)}%`;
+const trackUrl=tracks['/1.mp3'] ?? Object.values(tracks)[0];
+
+export function attachStory(tree, controls, sound) {
+  const crown=document.createElement('button');
+  crown.id='crown';
+  crown.hidden=true;
+  crown.title='重播我们的故事';
+  crown.setAttribute('aria-label',crown.title);
+  const dialog=document.createElement('dialog');
+  dialog.className='story';
+  dialog.setAttribute('aria-label','我们的故事');
+  dialog.innerHTML=`
+    <canvas aria-hidden="true"></canvas>
+    <main aria-live="polite"></main>
+    <nav>
+      <button data-pause aria-label="暂停">Ⅱ</button>
+      <button data-music aria-label="音乐">♫</button>
+      <button data-fullscreen aria-label="全屏">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path/></svg>
+      </button>
+      <button data-close aria-label="返回圣诞树">×</button>
+    </nav>
+    <button data-start-audio hidden>轻触开启音乐</button>
+    <span role="status" hidden></span>`;
+  document.body.append(crown,dialog);
+  const stage=dialog.querySelector('main');
+  const pause=dialog.querySelector('[data-pause]');
+  const mute=dialog.querySelector('[data-music]');
+  const startAudio=dialog.querySelector('[data-start-audio]');
+  const full=dialog.querySelector('[data-fullscreen]');
+  const notice=dialog.querySelector('[role=status]');
+  let noticeTimer;
+  function syncFullscreen() {
+    const active=Boolean(getFullscreenElement());
+    const label=active?'退出全屏':'全屏';
+    full.title=`${label} (F)`;
+    full.setAttribute('aria-label',label);
+    full.querySelector('path').setAttribute('d',active
+      ? 'M3 9H9V3M15 3V9H21M21 15H15V21M9 21V15H3'
+      : 'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15');
+    notice.hidden=true;
   }
-  if(page.seconds && elapsed>=page.seconds) next();
-  requestAnimationFrame(tick);
+  full.onclick=async()=>{
+    enableAudio();
+    const ok=await (getFullscreenElement()?exitFullscreen():enterFullscreen());
+    if(!ok) {
+      notice.textContent='当前浏览器无法切换全屏';
+      notice.hidden=false;
+      clearTimeout(noticeTimer);
+      noticeTimer=setTimeout(()=>{ notice.hidden=true; },2500);
+    }
+  };
+  document.addEventListener('fullscreenchange',syncFullscreen);
+  document.addEventListener('webkitfullscreenchange',syncFullscreen);
+  const music=new Music();
+  let song=trackUrl ? new Audio(trackUrl) : null;
+  let sky, index, elapsed, previous, paused, frame;
+  let silentPosition=0;
+
+  function fallback() {
+    song?.pause();
+    song=null;
+    startAudio.hidden=true;
+    if(dialog.open) {
+      music.unlock();
+      syncSound();
+    }
+  }
+  if(song) song.onerror=fallback;
+
+  function followCrown() {
+    crown.hidden=!tree.introCompleted || tree.mode!=='TREE' || tree.photoFireworks.playing ||
+      controls.plainFireworksActive || tree.fireworkCountdown || dialog.open;
+    if(!crown.hidden) {
+      const y=Math.max(.06,Math.min(.94,tree.crownScreenY()));
+      crown.style.top=`${y*100}%`;
+    }
+    requestAnimationFrame(followCrown);
+  }
+  followCrown();
+
+  function syncSound() {
+    const playing=dialog.open && !paused && !document.hidden;
+    music.volume(playing && !song ? .75 : 0);
+    if(song) {
+      song.muted=music.muted;
+      if(!playing) song.pause();
+      else if(startAudio.hidden && song.paused && !song.ended) {
+        song.play().catch(error=>{
+          if(error.name==='NotAllowedError' && song && dialog.open) {
+            // 自动播放受限时让故事先走，首次轻触从当前进度接入歌曲。
+            silentPosition=song.currentTime;
+            startAudio.hidden=false;
+            mute.setAttribute('aria-pressed','false');
+          } else if(error.name!=='AbortError') fallback();
+        });
+      }
+    }
+    mute.setAttribute('aria-pressed',String(!music.muted && startAudio.hidden));
+  }
+
+  function enableAudio() {
+    if(!song || startAudio.hidden) return;
+    startAudio.hidden=true;
+    song.currentTime=silentPosition;
+    music.muted=false;
+    syncSound();
+  }
+  startAudio.onclick=enableAudio;
+
+  function show(i) {
+    if(i>=pages.length) { dialog.close(); return; }
+    index=i;
+    elapsed=0;
+    const page=pages[i];
+    sky.set(page);
+    dialog.dataset.page=page.id;
+    dialog.dataset.art=page.art;
+    dialog.style.removeProperty('opacity');
+    stage.replaceChildren();
+    if(page.text) {
+      const words=document.createElement('p');
+      words.textContent=page.text;
+      stage.append(words);
+    }
+    draw(page,0);
+  }
+
+  function jump(i) {
+    if(song && pages[i]) {
+      if(!Number.isFinite(song.duration)) return;
+      silentPosition=song.currentTime=songTime(pages[i],song.duration);
+    }
+    show(i);
+  }
+
+  function draw(page,dt) {
+    const pose=couplePose(page,elapsed);
+    // 在星光聚拢时预先绘制完整的树，避免淡入空白画布或再次播放生长动画。
+    tree.paused=paused || pose.gather===0;
+    sky.draw(page,elapsed,dt,pose);
+    drawCouple(sky,pose,tree.crownScreenY());
+    if(page.id==='kiss') {
+      stage.style.opacity=String(1-pose.dissolve);
+      if(pose.reveal) dialog.style.opacity=String(1-pose.reveal);
+    } else {
+      stage.style.removeProperty('opacity');
+    }
+  }
+
+  function tick(now) {
+    if(!dialog.open) return;
+    const dt=previous && !paused && !document.hidden ? Math.min(.25,(now-previous)/1000) : 0;
+    previous=now;
+    const page=pages[index];
+    const last=elapsed;
+    if(song) {
+      if(song.ended) { dialog.close(); return; }
+      if(dt && Number.isFinite(song.duration) && song.duration>0) {
+        if(!startAudio.hidden) {
+          silentPosition+=dt;
+          if(silentPosition>=song.duration) { dialog.close(); return; }
+        }
+        elapsed=pageTime(page,startAudio.hidden?song.currentTime:silentPosition,song.duration);
+      }
+    } else {
+      elapsed+=dt;
+      if(page.art==='fire' && last<.45 && elapsed>=.45) music.burst();
+      if(page.id==='kiss' && [5,8.5,14.7].some(t=>last<t && elapsed>=t)) music.chime();
+      if(dt) music.play(dt,page);
+    }
+    if(dt || sky.needsPaint) draw(page,dt);
+    if(elapsed>=page.seconds) {
+      if(index===pages.length-1 && song && startAudio.hidden && !song.ended) {
+        sound.continueStorySong(song);
+      }
+      show(index+1);
+    }
+    if(dialog.open) frame=requestAnimationFrame(tick);
+  }
+
+  function setPaused(value) {
+    paused=value;
+    if(paused) tree.paused=true;
+    dialog.classList.toggle('paused',value);
+    pause.textContent=value?'▶':'Ⅱ';
+    pause.setAttribute('aria-label',value?'继续':'暂停');
+    syncSound();
+  }
+
+  function playStory() {
+    sound.stopStorySong();
+    controls.cancelIntroPoetry();
+    tree.paused=true;
+    sound.setPageHidden(true);
+    startAudio.hidden=true;
+    silentPosition=0;
+    music.muted=!sound.enabled;
+    if(song) song.currentTime=0;
+    else music.unlock();
+    syncFullscreen();
+    dialog.showModal();
+    if(!sky) sky=new Sky(dialog.querySelector('canvas'));
+    else sky.resize();
+    previous=0;
+    paused=false;
+    show(0);
+    setPaused(false);
+    if(!song) music.chime();
+    frame=requestAnimationFrame(tick);
+  }
+  crown.onclick=playStory;
+  dialog.onclose=()=>{
+    cancelAnimationFrame(frame);
+    if(!sound.storySong) syncSound();
+    tree.paused=false;
+    sound.setPageHidden(document.hidden);
+    if(!document.hidden) sound.unlock({fromGesture:false});
+  };
+  dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+  pause.onclick=()=>setPaused(!paused);
+  mute.onclick=()=>{
+    if(!startAudio.hidden) return enableAudio();
+    music.muted=!music.muted;
+    syncSound();
+  };
+  stage.onclick=()=>{
+    if(!startAudio.hidden) return enableAudio();
+    if(!paused) jump(index+1);
+  };
+  dialog.onkeydown=e=>{
+    e.stopPropagation();
+    if(e.repeat) return;
+    if(e.key.toLowerCase()==='f' && !e.ctrlKey && !e.metaKey && !e.altKey) full.click();
+    if(e.key==='ArrowLeft') jump(Math.max(0,index-1));
+    if(e.key==='ArrowRight') jump(index+1);
+  };
+  document.addEventListener('visibilitychange',()=>{
+    previous=0;
+    if(dialog.open) syncSound();
+  });
+  playStory();
 }
-show(0);
-requestAnimationFrame(tick);

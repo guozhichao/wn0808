@@ -27,8 +27,8 @@ export function ticketImage() {
       c.clearRect(x-20,y-12,40,24);
     }
   }
-  ['主演：你和我','第一次见面，一起吃冰淇淋','第一次牵起你的手',
-    ...dedication.movies,'我们在一起的第一个圣诞节'].forEach((s,i)=>line(s,530+80*i,42));
+  ['主演：你和我','第一次看电影，一起吃冰淇淋','第一次牵起你的手',
+    ...dedication.movies,'认识你后的第一个圣诞节'].forEach((s,i)=>line(s,530+80*i,42));
   line('下一段故事，由我们一起写。',1110,44);
   line('To be continued…',1220,54,'#996a3d');
   return canvas.toDataURL('image/png');

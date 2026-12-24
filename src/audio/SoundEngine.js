@@ -1,6 +1,7 @@
 import { CHRISTMAS_TRACKS } from '../config/tracks.js';
 
 const FIREWORK_SAMPLE_BASE = './audio/fireworks/';
+const embeddedSamples = typeof __OFFLINE_SAMPLES__ === 'undefined' ? {} : __OFFLINE_SAMPLES__;
 const FIREWORK_SAMPLE_FILES = {
   lift: ['lift1.mp3', 'lift2.mp3', 'lift3.mp3'],
   burst: ['burst1.mp3', 'burst2.mp3'],
@@ -31,6 +32,11 @@ export class SoundEngine {
     this.noteStep = 0;
     this.musicTimer = 0;
     this.suspendedByPage = false;
+    this.storySong = null;
+    this.onStoryEnded = () => {
+      this.stopStorySong();
+      this.unlock({ fromGesture: false });
+    };
 
     this.ctx = null;
     this.masterGain = null;
@@ -54,6 +60,7 @@ export class SoundEngine {
   }
 
   get isPlaying() {
+    if (this.storySong) return this.enabled && !this.suspendedByPage && !this.storySong.paused;
     return Boolean(
       this.enabled &&
       this.ctx &&
@@ -68,7 +75,22 @@ export class SoundEngine {
   }
 
   get currentTrack() {
+    if (this.storySong) return { name: '感激遇到你' };
     return CHRISTMAS_TRACKS[this.currentTrackIdx] || CHRISTMAS_TRACKS[0];
+  }
+
+  continueStorySong(song) {
+    this.stopMusicPlayback();
+    this.storySong = song;
+    this.enabled = !song.muted;
+    song.addEventListener('ended', this.onStoryEnded);
+  }
+
+  stopStorySong() {
+    if (!this.storySong) return;
+    this.storySong.removeEventListener('ended', this.onStoryEnded);
+    this.storySong.pause();
+    this.storySong = null;
   }
 
   setOnChange(cb) {
@@ -198,7 +220,7 @@ export class SoundEngine {
     for (const [group, files] of Object.entries(FIREWORK_SAMPLE_FILES)) {
       for (const file of files) {
         tasks.push(
-          globalThis.fetch(FIREWORK_SAMPLE_BASE + file)
+          globalThis.fetch(embeddedSamples[file] || FIREWORK_SAMPLE_BASE + file)
             .then((res) => (res.ok ? res.arrayBuffer() : null))
             .then((buf) => (buf && this.ctx ? decodeAudioCompat(this.ctx, buf) : null))
             .then((audioBuffer) => {
@@ -353,6 +375,7 @@ export class SoundEngine {
   }
 
   startMusicPlayback() {
+    if (this.storySong) return;
     this.stopMusicPlayback();
     if (!this.enabled || !this.readyToPlay || this.suspendedByPage || !this.ctx || this.ctx.state !== 'running') return;
 
@@ -517,6 +540,11 @@ export class SoundEngine {
 
   async unlock({ fromGesture = true } = {}) {
     if (!this.enabled || this.suspendedByPage) return false;
+    if (this.storySong?.paused) {
+      try { await this.storySong.play(); } catch { return false; }
+      this._emitChange();
+    }
+    if (this.storySong && !this.ctx && fromGesture) this.ensureAudio();
     if (this.isPlaying) return true;
 
     const isIOS = this._isIOS();
@@ -545,6 +573,7 @@ export class SoundEngine {
   }
 
   async nextTrack() {
+    this.stopStorySong();
     this.currentTrackIdx = (this.currentTrackIdx + 1) % CHRISTMAS_TRACKS.length;
     this.noteStep = 0;
     this.enabled = true;
@@ -559,6 +588,13 @@ export class SoundEngine {
   }
 
   async toggle() {
+    if (this.storySong) {
+      this.enabled = !this.isPlaying;
+      this.storySong.muted = !this.enabled;
+      if (this.enabled) await this.unlock({ fromGesture: true });
+      this._emitChange();
+      return this.isPlaying;
+    }
     if (this.isPlaying) {
       this.enabled = false;
       this.stopMusicPlayback();
@@ -576,6 +612,7 @@ export class SoundEngine {
     this.suspendedByPage = Boolean(hidden);
 
     if (this.suspendedByPage) {
+      this.storySong?.pause();
       this.stopMusicPlayback();
       if (this.ctx?.state === 'running' && typeof this.ctx.suspend === 'function') {
         try {
@@ -587,6 +624,9 @@ export class SoundEngine {
     }
 
     if (this.enabled) {
+      if (this.storySong?.paused) {
+        try { await this.storySong.play(); } catch { /* 等待下一次用户交互 */ }
+      }
       this._configureAudioSession();
       if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed' && typeof this.ctx.resume === 'function') {
         try {
@@ -601,6 +641,7 @@ export class SoundEngine {
   }
 
   dispose() {
+    this.stopStorySong();
     this.stopMusicPlayback();
     this._iosHtmlAudio = null;
     globalThis.clearTimeout(this._preloadTimer);
